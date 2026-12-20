@@ -1,7 +1,7 @@
 # Copyright (c) 2024-2026 Ziqi Fan
 # SPDX-License-Identifier: Apache-2.0
 
-# Hook revisions follow Isaac Lab v3.0.0.
+# Hook revisions follow Isaac Lab v3.1.0.
 repos:
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: v0.14.10

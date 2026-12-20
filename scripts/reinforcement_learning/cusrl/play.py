@@ -4,6 +4,7 @@
 """Script to play a checkpoint if an RL agent from CusRL."""
 
 import argparse
+import contextlib
 import os
 import sys
 from dataclasses import replace
@@ -14,7 +15,7 @@ wp.config.enable_backward = False
 
 from isaaclab.app import add_launcher_args, launch_simulation
 
-from isaaclab_rl.entrypoints.common import apply_video_recording, pre_launch_video_config
+from isaaclab_rl.entrypoints.common import add_video_args, apply_video_recording, pre_launch_video_config
 
 from isaaclab_tasks.utils import resolve_task_config, setup_preset_cli
 
@@ -34,8 +35,7 @@ parser.add_argument(
     "--max_steps", type=positive_int, default=None, help="Stop playback after this many environment steps."
 )
 parser.add_argument("--disable-export", action="store_true", help="Skip ONNX and JIT policy exports.")
-parser.add_argument("--video", action="store_true", default=False, help="Record videos during training.")
-parser.add_argument("--video_length", type=int, default=200, help="Length of the recorded video (in steps).")
+add_video_args(parser, action="play")
 parser.add_argument(
     "--disable_fabric", action="store_true", default=False, help="Disable fabric and use USD I/O operations."
 )
@@ -60,12 +60,7 @@ add_launcher_args(parser)
 # parse the arguments
 args_cli, hydra_args = setup_preset_cli(parser)
 if args_cli.headless and args_cli.visualizer is None:
-    args_cli.visualizer = ["none"]
-# always enable cameras to record video
-if args_cli.video:
-    args_cli.enable_cameras = True
-    if args_cli.visualizer is None:
-        args_cli.visualizer = ["kit"]
+    args_cli.visualizer = []
 
 # clear out sys.argv for Hydra
 sys.argv = [sys.argv[0]] + hydra_args
@@ -136,21 +131,19 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
     env_cfg.curriculum.command_levels_lin_vel = None
     env_cfg.curriculum.command_levels_ang_vel = None
 
+    controller = None
     if args_cli.keyboard:
-        from isaaclab.devices import Se2Keyboard, Se2KeyboardCfg
-
         env_cfg.scene.num_envs = 1
         env_cfg.terminations.time_out = None
         env_cfg.commands.base_velocity.debug_vis = False
-        config = Se2KeyboardCfg(
-            v_x_sensitivity=env_cfg.commands.base_velocity.ranges.lin_vel_x[1],
-            v_y_sensitivity=env_cfg.commands.base_velocity.ranges.lin_vel_y[1],
-            omega_z_sensitivity=env_cfg.commands.base_velocity.ranges.ang_vel_z[1],
-        )
-        controller = Se2Keyboard(config)
-        env_cfg.observations.policy.velocity_commands = ObsTerm(
-            func=lambda env: torch.tensor(controller.advance(), dtype=torch.float32).unsqueeze(0).to(env.device),
-        )
+
+        def keyboard_velocity_command(env):
+            if controller is None:
+                return torch.zeros((env.num_envs, 3), dtype=torch.float32, device=env.device)
+            cmd = controller.advance().to(dtype=torch.float32, device=env.device)
+            return cmd.reshape(1, -1).expand(env.num_envs, -1)
+
+        env_cfg.observations.policy.velocity_commands = ObsTerm(func=keyboard_velocity_command)
 
     if args_cli.checkpoint is None:
         args_cli.checkpoint = os.path.join("logs", "cusrl", agent_cfg.experiment_name)
@@ -193,8 +186,22 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
     step_counter = PlaybackStepCounter()
     player.register_hook(step_counter)
 
-    # run playing loop
-    player.run_playing_loop()
+    with contextlib.ExitStack() as stack:
+        if args_cli.keyboard:
+            from isaaclab_teleop import create_isaac_teleop_device, se2_keyboard_teleop_cfg
+
+            teleop_cfg = se2_keyboard_teleop_cfg(
+                v_x_sensitivity=env_cfg.commands.base_velocity.ranges.lin_vel_x[1],
+                v_y_sensitivity=env_cfg.commands.base_velocity.ranges.lin_vel_y[1],
+                omega_z_sensitivity=env_cfg.commands.base_velocity.ranges.ang_vel_z[1],
+                sim_device=str(env.unwrapped.device),
+            )
+            controller = stack.enter_context(
+                create_isaac_teleop_device(teleop_cfg, visualizers=env.unwrapped.sim.visualizers)
+            )
+
+        # run playing loop
+        player.run_playing_loop()
     print(f"[robot_lab] playback_steps={step_counter.completed_steps} requested_max_steps={args_cli.max_steps}")
     if args_cli.max_steps is not None and step_counter.completed_steps != args_cli.max_steps:
         raise RuntimeError(f"Playback completed {step_counter.completed_steps} steps; expected {args_cli.max_steps}")
@@ -205,7 +212,6 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
 
 if __name__ == "__main__":
     env_cfg, agent_cfg = resolve_task_config(args_cli.task, args_cli.agent, overrides=hydra_args, play_mode=True)
-    args_cli.require_kit = args_cli.keyboard
     pre_launch_video_config(env_cfg, args_cli)
     with launch_simulation(env_cfg, args_cli):
         main(env_cfg, agent_cfg)

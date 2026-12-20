@@ -6,7 +6,7 @@
 #
 # SPDX-License-Identifier: BSD-3-Clause
 
-"""Compatibility imports for Isaac Lab 3.0's RSL-RL CLI helpers."""
+"""Compatibility imports for Isaac Lab 3.1's RSL-RL CLI helpers."""
 
 from isaaclab_rl.entrypoints.backends.cli_args_rsl_rl import (
     add_rsl_rl_args,

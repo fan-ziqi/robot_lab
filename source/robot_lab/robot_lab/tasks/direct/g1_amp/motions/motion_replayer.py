@@ -14,7 +14,7 @@ import warp as wp
 
 wp.config.enable_backward = False
 
-from isaaclab_physx.physics import PhysxCfg
+from isaaclab_isaacsim.physics import PhysxCfg
 
 from isaaclab.app import add_launcher_args, launch_simulation
 from isaaclab.assets import AssetBaseCfg
@@ -47,10 +47,13 @@ def main():
     )
     add_launcher_args(parser)
     args = parser.parse_args()
-    motion = MotionLoader(args.motion, device=args.device)
+    sim_cfg = SimulationCfg(physics=PhysxCfg())
+    if args.device is not None:
+        sim_cfg.device = args.device
+    motion = MotionLoader(args.motion, device=sim_cfg.device)
     motion.resample(0.005)
     root_id = motion.get_body_index(["pelvis"])[0]
-    sim_cfg = SimulationCfg(dt=motion.dt, device=args.device, physics=PhysxCfg())
+    sim_cfg.dt = motion.dt
     with launch_simulation(sim_cfg, args):
         import isaaclab.sim as sim_utils
         from isaaclab.scene import InteractiveScene

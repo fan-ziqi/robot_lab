@@ -1,7 +1,7 @@
 # Copyright (c) 2024-2026 Ziqi Fan
 # SPDX-License-Identifier: Apache-2.0
 
-"""Play robot_lab tasks using the Isaac Lab 3.0 skrl entrypoint.
+"""Play robot_lab tasks using the Isaac Lab 3.1 skrl entrypoint.
 
 Run with --help for current CLI flags. Use --checkpoint for resume/play and
 --headless --viz none for simulation without a viewer.
@@ -68,7 +68,7 @@ def main(argv: list[str] | None = None) -> int:
     if "--help" in args or "-h" in args:
         print("robot_lab wrapper option: --max_steps N (positive environment-step limit)")
 
-    # The installed 3.0 launcher uses --viz none; accept the task's headless spelling.
+    # The installed 3.1 launcher runs headless by default and accepts --viz none.
     if "--headless" in args:
         args.remove("--headless")
         if not any(arg in ("--viz", "--visualizer") or arg.startswith(("--viz=", "--visualizer=")) for arg in args):

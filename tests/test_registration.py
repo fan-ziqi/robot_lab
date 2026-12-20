@@ -30,6 +30,24 @@ def test_amp_exposes_the_canonical_skrl_configuration():
 
 
 @pytest.mark.parametrize(
+    "task,expected_experiment",
+    [
+        ("RobotLab-Isaac-BeyondMimic-Flat-Unitree-G1-v0", "unitree_g1_beyondmimic_flat"),
+        ("RobotLab-Isaac-SuperMimic-Flat-Unitree-G1-v0", "unitree_g1_supermimic_flat"),
+        ("RobotLab-Isaac-BlinkMimic2-Flat-Unitree-G1-v0", "unitree_g1_blinkmimic2_flat"),
+    ],
+)
+def test_mimic_tasks_register_with_rsl_rl_configs(task, expected_experiment):
+    from isaaclab_tasks.utils import resolve_task_config
+
+    import robot_lab.tasks  # noqa: F401
+
+    env_cfg, agent_cfg = resolve_task_config(task, "rsl_rl_cfg_entry_point", overrides=[])
+    assert env_cfg is not None
+    assert agent_cfg.experiment_name == expected_experiment
+
+
+@pytest.mark.parametrize(
     "model,terrain", [("GR1T1", "Rough"), ("GR1T1", "Flat"), ("GR1T2", "Rough"), ("GR1T2", "Flat")]
 )
 def test_fftai_cusrl_registration_selects_its_experiment(model, terrain):

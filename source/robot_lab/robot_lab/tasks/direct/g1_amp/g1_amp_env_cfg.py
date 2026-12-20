@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import os
 
-from isaaclab_physx.physics import PhysxCfg
+from isaaclab_isaacsim.physics import PhysxCfg
 
 import isaaclab.sim as sim_utils
 from isaaclab.assets import ArticulationCfg, AssetBaseCfg
@@ -36,7 +36,7 @@ class G1AmpSceneCfg(InteractiveSceneCfg):
         prim_path="/World/ground",
         collision_group=-1,
         spawn=sim_utils.GroundPlaneCfg(
-            physics_material=sim_utils.RigidBodyMaterialCfg(
+            physics_material=sim_utils.RigidBodyMaterialBaseCfg(
                 static_friction=1.0,
                 dynamic_friction=1.0,
                 restitution=0.0,
@@ -104,4 +104,4 @@ class G1AmpDanceEnvCfg(DirectRLEnvCfg):
     )
 
     # scene
-    scene: G1AmpSceneCfg = G1AmpSceneCfg(num_envs=4096, env_spacing=4.0, replicate_physics=True)
+    scene: G1AmpSceneCfg = G1AmpSceneCfg(num_envs=4096, env_spacing=4.0)

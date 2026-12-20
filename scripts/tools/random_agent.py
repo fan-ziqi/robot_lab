@@ -1,7 +1,7 @@
 # Copyright (c) 2024-2026 Ziqi Fan
 # SPDX-License-Identifier: Apache-2.0
 
-"""Run the Isaac Lab 3.0 random-action agent with robot_lab tasks registered."""
+"""Run the Isaac Lab 3.1 random-action agent with robot_lab tasks registered."""
 
 import sys
 

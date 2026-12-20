@@ -21,7 +21,7 @@
             "type": "debugpy",
             "request": "launch",
             "module": "isaaclab",
-            "args": ["play", "--rl_library", "rsl_rl", "--task", "RobotLab-Isaac-Velocity-Flat-Unitree-Go2-v0", "--num_envs", "4", "--checkpoint", "latest", "--viz", "newton_gl", "physics=newton_mjwarp"],
+            "args": ["play", "--rl_library", "rsl_rl", "--task", "RobotLab-Isaac-Velocity-Flat-Unitree-Go2-v0", "--num_envs", "4", "--checkpoint", "latest", "--viz", "newton", "physics=newton_mjwarp"],
             "console": "integratedTerminal"
         }
     ]

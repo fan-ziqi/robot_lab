@@ -9,7 +9,7 @@ build-backend = "uv_build"
 
 [project]
 name = "robot_lab"
-version = "3.0.0"
+version = "3.1.0"
 description = "Robot learning environments extending Isaac Lab."
 readme = "README.md"
 license = { file = "LICENSE" }
@@ -25,14 +25,19 @@ dependencies = [
 robot_lab = "robot_lab.tasks"
 
 [project.optional-dependencies]
+fovi = ["isaaclab-dev[fovi]"]
 importers = ["isaaclab-dev[importers]"]
 isaacsim = ["isaaclab-dev[isaacsim]"]
+leapp = ["isaaclab-dev[leapp]"]
+newton-neural = ["isaaclab-dev[newton-neural]"]
+optix = ["isaaclab-dev[optix]"]
 ov = ["isaaclab-dev[ov]"]
 ovphysx = ["isaaclab-dev[ovphysx]"]
 ovrtx = ["isaaclab-dev[ovrtx]"]
 rerun = ["isaaclab-dev[rerun]"]
 rsl-rl = ["isaaclab-dev[rsl-rl]"]
 skrl = ["isaaclab-dev[skrl]"]
+teleop = ["isaaclab-dev[teleop]"]
 video = ["isaaclab-dev[video]"]
 viser = ["isaaclab-dev[viser]"]
 wandb = ["isaaclab-dev[wandb]"]
@@ -51,18 +56,28 @@ environments = [
     "sys_platform == 'win32' and platform_machine == 'AMD64'",
 ]
 override-dependencies = [
+    "websockets>=17.3",
     "numpy>=2",
-    "mujoco~=3.12.0",
-    "mujoco-warp~=3.12.0",
-    "newton[sim]==1.6.1",
-    "newton-usd-schemas>=0.5.0",
+    "mujoco~=4.1.0",
+    "mujoco-warp~=4.1.0",
+    "newton[sim]==1.9.0 ; extra != 'optix'",
+    "newton[sim,optix]==1.9.0 ; extra == 'optix'",
+    "newton-usd-schemas>=0.9.0",
     "usd-exchange==3.0.1",
     "usd-optimize~=1.3.1",
+    "urdf-usd-converter==0.3.4",
+    "mujoco-usd-converter==0.11.0",
     "torch==2.11.0",
     "torchvision==0.26.0",
     "fsspec>=2026.6.0",
-    "packaging>=20,<27",
+    # cusrl 1.2.2 caps gitpython at <3.2; align with Isaac Lab 3.1's >=3.2.1 floor.
+    "gitpython>=3.2.1",
+    "packaging>=26.3,<27",
     "urllib3>=2.8.0",
+    "scipy>=1.18.0",
+    "pillow>=13.0.0",
+    "aiohttp>=3.14.5",
+    "yarl>=1.25.1",
 ]
 
 [tool.uv.sources]
@@ -71,20 +86,26 @@ override-dependencies = [
 "isaaclab-contrib" = { path = "../IsaacLab/source/isaaclab_contrib", editable = true }
 "isaaclab-dev" = { path = "../IsaacLab", editable = true }
 "isaaclab-experimental" = { path = "../IsaacLab/source/isaaclab_experimental", editable = true }
+"isaaclab-fovi" = { path = "../IsaacLab/source/isaaclab_fovi", editable = true }
+"isaaclab-isaacsim" = { path = "../IsaacLab/source/isaaclab_isaacsim", editable = true }
 "isaaclab-mimic" = { path = "../IsaacLab/source/isaaclab_mimic", editable = true }
+"isaaclab-neural" = { path = "../IsaacLab/source/isaaclab_neural", editable = true }
 "isaaclab-newton" = { path = "../IsaacLab/source/isaaclab_newton", editable = true }
 "isaaclab-ov" = { path = "../IsaacLab/source/isaaclab_ov", editable = true }
-"isaaclab-physx" = { path = "../IsaacLab/source/isaaclab_physx", editable = true }
 "isaaclab-ppisp" = { path = "../IsaacLab/source/isaaclab_ppisp", editable = true }
 "isaaclab-rl" = { path = "../IsaacLab/source/isaaclab_rl", editable = true }
 "isaaclab-tasks" = { path = "../IsaacLab/source/isaaclab_tasks", editable = true }
 "isaaclab-tasks-experimental" = { path = "../IsaacLab/source/isaaclab_tasks_experimental", editable = true }
 "isaaclab-teleop" = { path = "../IsaacLab/source/isaaclab_teleop", editable = true }
 "isaaclab-visualizers" = { path = "../IsaacLab/source/isaaclab_visualizers", editable = true }
-"omniverseclient" = { index = "pypi-public" }
+"leapp" = { index = "pypi-public" }
+"newton" = { index = "pypi-public" }
+"newton-neural" = { index = "pypi-public" }
 "ovphysx" = { index = "pypi-public" }
 "ovrtx" = { index = "pypi-public" }
 "ovstage" = { index = "pypi-public" }
+"ovstorage" = { index = "pypi-public" }
+"physx-usd-schemas" = { index = "pypi-public" }
 "torch" = { index = "pytorch-cu130" }
 "torchvision" = { index = "pytorch-cu130" }
 
@@ -140,7 +161,7 @@ ignore = [
 
 [tool.ruff.lint.per-file-ignores]
 "**/__init__.py" = ["F401", "F403"]  # Allow package re-exports.
-"**/__init__.pyi" = ["F401", "F403"]
+"**/__init__.pyi" = ["F401", "F403", "F811", "I001"]
 
 [tool.ruff.lint.mccabe]
 max-complexity = 30

@@ -5,8 +5,7 @@ from __future__ import annotations
 
 from dataclasses import MISSING
 
-from isaaclab_physx.physics import PhysxCfg
-from isaaclab_visualizers.kit import KitVisualizerCfg
+from isaaclab_isaacsim.physics import PhysxCfg
 
 import isaaclab.sim as sim_utils
 from isaaclab.assets import ArticulationCfg, AssetBaseCfg
@@ -27,8 +26,9 @@ from isaaclab.terrains import TerrainImporterCfg
 from isaaclab.utils import configclass
 from isaaclab.utils.assets import NVIDIA_NUCLEUS_DIR
 from isaaclab.utils.noise import UniformNoiseCfg as Unoise
+from isaaclab.visualizers import VisualizerCfg
 
-import robot_lab.tasks.manager_based.beyondmimic.mdp as mdp
+import robot_lab.tasks.manager_based.mimic.beyondmimic.mdp as mdp
 
 ##
 # Scene definition
@@ -53,7 +53,7 @@ class MySceneCfg(InteractiveSceneCfg):
         prim_path="/World/ground",
         terrain_type="plane",
         collision_group=-1,
-        physics_material=sim_utils.RigidBodyMaterialCfg(
+        physics_material=sim_utils.PhysxRigidBodyMaterialCfg(
             friction_combine_mode="multiply",
             restitution_combine_mode="multiply",
             static_friction=1.0,
@@ -331,6 +331,4 @@ class BeyondMimicEnvCfg(ManagerBasedRLEnvCfg):
         self.sim.physics_material = self.scene.terrain.physics_material
         self.sim.physics = PhysxCfg(gpu_max_rigid_patch_count=10 * 2**15)
         # viewer settings
-        self.sim.default_visualizer_cfg = KitVisualizerCfg(
-            eye=(1.5, 1.5, 1.5), origin_type="asset", origin_track_path="robot"
-        )
+        self.sim.visualizer_cfgs = VisualizerCfg(eye=(1.5, 1.5, 1.5))

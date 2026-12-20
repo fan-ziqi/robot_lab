@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 import torch
 
-from robot_lab.tasks.manager_based.beyondmimic.mdp.commands import MotionLoader
+from robot_lab.tasks.manager_based.mimic.beyondmimic.mdp.commands import MotionLoader
 
 
 def test_named_motion_resolves_recorded_joint_and_body_order(tmp_path):
@@ -32,3 +32,17 @@ def test_named_motion_resolves_recorded_joint_and_body_order(tmp_path):
 
     with pytest.raises(ValueError, match="Reconvert"):
         MotionLoader(str(path), [0], num_robot_bodies=3)
+
+
+def test_blinkmimic2_phase_schedule_parses_in_order():
+    from robot_lab.tasks.manager_based.mimic.blinkmimic2.algorithm import (
+        DEFAULT_BLINKMIMIC2_PHASES,
+        parse_phase_schedule,
+    )
+
+    phases = parse_phase_schedule(DEFAULT_BLINKMIMIC2_PHASES)
+    assert [iteration for iteration, _ in phases] == [0, 2000, 3000, 4500]
+    assert phases[0][1]["exam_frac"] == 0.0
+    assert phases[1][1]["fail_penalty"] == 3.0
+    assert phases[2][1]["wstream_frac"] == 0.25
+    assert phases[3][1]["exam_frac"] == 0.9

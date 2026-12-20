@@ -28,15 +28,15 @@ parser.add_argument("--headless", action="store_true", help="Run without a visua
 add_launcher_args(parser)
 # parse the arguments
 args_cli = parser.parse_args()
-if args_cli.headless and not args_cli.visualizer:
-    args_cli.visualizer = ["none"]
+if args_cli.headless and args_cli.visualizer is None:
+    args_cli.visualizer = []
 
 """Rest everything follows."""
 
 ##
 # Pre-defined configs
 ##
-from isaaclab_physx.physics import PhysxCfg
+from isaaclab_isaacsim.physics import PhysxCfg
 
 import isaaclab.sim as sim_utils
 from isaaclab.assets import ArticulationCfg, AssetBaseCfg
@@ -70,7 +70,7 @@ class ReplayMotionsSceneCfg(InteractiveSceneCfg):
 
 
 def run_simulator(sim: sim_utils.SimulationContext, scene: InteractiveScene):
-    from robot_lab.tasks.manager_based.beyondmimic.mdp import MotionLoader
+    from robot_lab.tasks.manager_based.mimic.beyondmimic.mdp import MotionLoader
 
     # Extract scene entities
     robot: Articulation = scene["robot"]
@@ -114,7 +114,9 @@ def run_simulator(sim: sim_utils.SimulationContext, scene: InteractiveScene):
 
 
 def main():
-    sim_cfg = sim_utils.SimulationCfg(device=args_cli.device, physics=PhysxCfg())
+    sim_cfg = sim_utils.SimulationCfg(physics=PhysxCfg())
+    if args_cli.device is not None:
+        sim_cfg.device = args_cli.device
     sim_cfg.dt = 0.02
     with launch_simulation(sim_cfg, args_cli):
         from isaaclab.scene import InteractiveScene

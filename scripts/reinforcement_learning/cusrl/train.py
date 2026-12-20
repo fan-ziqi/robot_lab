@@ -13,7 +13,7 @@ wp.config.enable_backward = False
 
 from isaaclab.app import add_launcher_args, launch_simulation
 
-from isaaclab_rl.entrypoints.common import apply_video_recording, pre_launch_video_config
+from isaaclab_rl.entrypoints.common import add_video_args, apply_video_recording, pre_launch_video_config
 
 from isaaclab_tasks.utils import resolve_task_config, setup_preset_cli
 
@@ -32,9 +32,7 @@ def positive_int(value: str) -> int:
 
 
 parser = argparse.ArgumentParser(description="Train an RL agent with CusRL.")
-parser.add_argument("--video", action="store_true", default=False, help="Record videos during training.")
-parser.add_argument("--video_length", type=int, default=200, help="Length of the recorded video (in steps).")
-parser.add_argument("--video_interval", type=int, default=2000, help="Interval between video recordings (in steps).")
+add_video_args(parser, action="training")
 parser.add_argument("--num_envs", type=int, default=None, help="Number of environments to simulate.")
 parser.add_argument("--task", type=str, default=None, help="Name of the task.")
 parser.add_argument(
@@ -56,13 +54,7 @@ parser.add_argument("--headless", action="store_true", help="Run without a viewe
 add_launcher_args(parser)
 args_cli, hydra_args = setup_preset_cli(parser)
 if args_cli.headless and args_cli.visualizer is None:
-    args_cli.visualizer = ["none"]
-
-# always enable cameras to record video
-if args_cli.video:
-    args_cli.enable_cameras = True
-    if args_cli.visualizer is None:
-        args_cli.visualizer = ["kit"]
+    args_cli.visualizer = []
 
 # clear out sys.argv for Hydra
 sys.argv = [sys.argv[0]] + hydra_args

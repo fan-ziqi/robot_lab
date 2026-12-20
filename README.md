@@ -1,7 +1,7 @@
 # robot_lab
 
-[![IsaacSim](https://img.shields.io/badge/IsaacSim-6.2%20(optional)-silver.svg)](https://docs.omniverse.nvidia.com/isaacsim/latest/overview.html)
-[![Isaac Lab](https://img.shields.io/badge/IsaacLab-3.0.0-silver)](https://isaac-sim.github.io/IsaacLab)
+[![IsaacSim](https://img.shields.io/badge/IsaacSim-6.3%20(optional)-silver.svg)](https://docs.omniverse.nvidia.com/isaacsim/latest/overview.html)
+[![Isaac Lab](https://img.shields.io/badge/IsaacLab-3.1.0-silver)](https://isaac-sim.github.io/IsaacLab)
 [![Python](https://img.shields.io/badge/python-3.12-blue.svg)](https://docs.python.org/3/whatsnew/3.12.html)
 [![Linux platform](https://img.shields.io/badge/platform-linux--64-orange.svg)](https://releases.ubuntu.com/22.04/)
 [![Windows platform](https://img.shields.io/badge/platform-windows--64-orange.svg)](https://www.microsoft.com/en-us/)
@@ -50,7 +50,8 @@ The table below lists representative environments. Use `isaaclab list_envs` for 
 
 | robot_lab Version | Isaac Lab Version             | Isaac Sim Version         |
 |------------------ | ----------------------------- | ------------------------- |
-| `main` branch     | `v3.0.0`                      | Isaac Sim 6.2 (optional for Newton) |
+| `main` branch     | `v3.1.0`                      | Isaac Sim 6.3 (optional for Newton) |
+| `v3.0.0`          | `v3.0.0`                      | Isaac Sim 6.2 (optional for Newton) |
 | `v2.3.2`          | `v2.3.2`                      | Isaac Sim 4.5 / 5.0 / 5.1 |
 | `v2.2.2`          | `v2.2.1`                      | Isaac Sim 4.5 / 5.0       |
 | `v2.1.1`          | `v2.1.1`                      | Isaac Sim 4.5             |
@@ -59,18 +60,18 @@ The table below lists representative environments. Use `isaaclab list_envs` for 
 ## Installation
 
 Use Python 3.12 and [uv](https://docs.astral.sh/uv/). This source project follows Isaac Lab's
-external-project template and expects an Isaac Lab **v3.0.0** checkout beside it:
+external-project template and expects an Isaac Lab **v3.1.0** checkout beside it:
 
 ```text
 workspaces/
-├── IsaacLab/     # v3.0.0
+├── IsaacLab/     # v3.1.0
 └── robot_lab/
 ```
 
 For a new workspace:
 
 ```bash
-git clone --branch v3.0.0 --depth 1 https://github.com/isaac-sim/IsaacLab.git
+git clone --branch v3.1.0 --depth 1 https://github.com/isaac-sim/IsaacLab.git
 git clone https://github.com/fan-ziqi/robot_lab.git
 cd robot_lab
 uv sync --extra importers
@@ -90,13 +91,14 @@ uv run --active --no-project isaaclab list_envs
 
 ### Newton without Isaac Sim
 
-Velocity tasks use Isaac Lab's `RoughPhysicsCfg` and default to Newton MJWarp. The `importers`
-extra provides URDF/MJCF conversion without installing the full Isaac Sim runtime or Kit.
+Velocity tasks use Isaac Lab's `RoughPhysicsCfg` and default to Newton MJWarp (and also expose
+`physics=newton_steel` and `physics=ovphysx`). Launches without `--viz` run headless by default.
+The `importers` extra provides URDF/MJCF conversion without installing the full Isaac Sim runtime or Kit.
 
 ```bash
-uv run --extra importers isaaclab zero_agent --task RobotLab-Isaac-Velocity-Flat-Unitree-Go2-v0 --num_envs 4 --max_steps 100 --viz none physics=newton_mjwarp
-uv run --extra importers isaaclab train --rl_library rsl_rl --task RobotLab-Isaac-Velocity-Flat-Unitree-Go2-v0 --viz none physics=newton_mjwarp
-uv run --extra importers isaaclab play --rl_library rsl_rl --task RobotLab-Isaac-Velocity-Flat-Unitree-Go2-v0 --checkpoint latest --num_envs 4 --viz newton_gl physics=newton_mjwarp
+uv run --extra importers isaaclab zero_agent --task RobotLab-Isaac-Velocity-Flat-Unitree-Go2-v0 --num_envs 4 --max_steps 100 physics=newton_mjwarp
+uv run --extra importers isaaclab train --rl_library rsl_rl --task RobotLab-Isaac-Velocity-Flat-Unitree-Go2-v0 physics=newton_mjwarp
+uv run --extra importers isaaclab play --rl_library rsl_rl --task RobotLab-Isaac-Velocity-Flat-Unitree-Go2-v0 --checkpoint latest --num_envs 4 --viz newton physics=newton_mjwarp
 ```
 
 The standalone importer retains the namespace `isaacsim.asset.importer`. It converts assets and
@@ -127,19 +129,19 @@ with `isaaclab list_envs`.
 
 ```bash
 # Zero or random actions
-uv run --extra importers isaaclab random_agent --task RobotLab-Isaac-Velocity-Flat-Unitree-Go2-v0 --num_envs 4 --max_steps 100 --viz none physics=newton_mjwarp
+uv run --extra importers isaaclab random_agent --task RobotLab-Isaac-Velocity-Flat-Unitree-Go2-v0 --num_envs 4 --max_steps 100 physics=newton_mjwarp
 
 # Choose a checkpoint explicitly, or use latest/best
-uv run --extra importers isaaclab play --rl_library rsl_rl --task RobotLab-Isaac-Velocity-Flat-Unitree-Go2-v0 --checkpoint /path/to/model.pt --viz newton_gl physics=newton_mjwarp
+uv run --extra importers isaaclab play --rl_library rsl_rl --task RobotLab-Isaac-Velocity-Flat-Unitree-Go2-v0 --checkpoint /path/to/model.pt --viz newton physics=newton_mjwarp
 
 # Resume training
-uv run --extra importers isaaclab train --rl_library rsl_rl --task RobotLab-Isaac-Velocity-Flat-Unitree-Go2-v0 --checkpoint /path/to/model.pt --viz none physics=newton_mjwarp
+uv run --extra importers isaaclab train --rl_library rsl_rl --task RobotLab-Isaac-Velocity-Flat-Unitree-Go2-v0 --checkpoint /path/to/model.pt physics=newton_mjwarp
 
 # Record a bounded playback through the selected visualizer
-uv run --extra importers --extra video isaaclab play --rl_library rsl_rl --task RobotLab-Isaac-Velocity-Flat-Unitree-Go2-v0 --checkpoint latest --video --video_length 200 --viz newton_gl physics=newton_mjwarp
+uv run --extra importers --extra video isaaclab play --rl_library rsl_rl --task RobotLab-Isaac-Velocity-Flat-Unitree-Go2-v0 --checkpoint latest --video --video_length 200 --viz newton physics=newton_mjwarp
 
 # Multiple GPUs
-uv run --extra importers isaaclab train_multigpu --rl_library rsl_rl --task RobotLab-Isaac-Velocity-Flat-Unitree-Go2-v0 --num_gpus 2 --viz none physics=newton_mjwarp
+uv run --extra importers isaaclab train_multigpu --rl_library rsl_rl --task RobotLab-Isaac-Velocity-Flat-Unitree-Go2-v0 --num_gpus 2 physics=newton_mjwarp
 
 # Training logs
 uv run tensorboard --logdir logs
@@ -147,25 +149,46 @@ uv run tensorboard --logdir logs
 
 The scripts under `scripts/reinforcement_learning/train.py`, `play.py`, and the existing `rsl_rl`
 and `skrl` directories delegate to upstream entry points. The compatibility scripts still accept
-`--headless`; new commands use `--viz none`.
+`--headless`; new commands run without a visualizer when `--viz` is omitted (or with `--viz none`).
 
 ### CusRL
 
 CusRL is a project integration and uses its own scripts. Select its extra together with the runtime:
 
 ```bash
-uv run --extra importers --extra cusrl python scripts/reinforcement_learning/cusrl/train.py --task RobotLab-Isaac-Velocity-Flat-Unitree-Go2-v0 --viz none physics=newton_mjwarp
-uv run --extra importers --extra cusrl python scripts/reinforcement_learning/cusrl/play.py --task RobotLab-Isaac-Velocity-Flat-Unitree-Go2-v0 --checkpoint /path/to/model.pt --viz newton_gl physics=newton_mjwarp
+uv run --extra importers --extra cusrl python scripts/reinforcement_learning/cusrl/train.py --task RobotLab-Isaac-Velocity-Flat-Unitree-Go2-v0 physics=newton_mjwarp
+uv run --extra importers --extra cusrl python scripts/reinforcement_learning/cusrl/play.py --task RobotLab-Isaac-Velocity-Flat-Unitree-Go2-v0 --checkpoint /path/to/model.pt --viz newton physics=newton_mjwarp
 ```
 
-### Motion tracking and AMP
+### Motion tracking (Mimic) and AMP
 
-Acquire the motion data under its original license. Convert retargeted G1 CSV files for BeyondMimic
+`robot_lab` organizes manager-based motion-tracking tasks under `tasks/manager_based/mimic/` into
+three workflows:
+
+- **BeyondMimic** (`RobotLab-Isaac-BeyondMimic-Flat-Unitree-G1-v0`): PPO tracking on PhysX with `.npz` archives.
+- **SuperMimic** (`RobotLab-Isaac-SuperMimic-Flat-Unitree-G1-v0`): model-based SHAC + learned world model on Newton MJWarp using Isaac Lab 3.1's native SuperMimic integration.
+- **BlinkMimic 2** (`RobotLab-Isaac-BlinkMimic2-Flat-Unitree-G1-v0`): BlinkMimic 2 phased recipe on top of SHAC (full-clip exams, failure-frontier practice resets, imagined fall penalty, world-model deployment stream, and planned cosine LR decay).
+
+SuperMimic and BlinkMimic 2 load `.csv` or `.npz` motions directly on Newton without Isaac Sim:
+
+```bash
+# SuperMimic (Newton MJWarp + RSL-RL SHAC)
+uv run --extra importers isaaclab train --rl_library rsl_rl --task RobotLab-Isaac-SuperMimic-Flat-Unitree-G1-v0
+uv run --extra importers isaaclab play --rl_library rsl_rl --task RobotLab-Isaac-SuperMimic-Flat-Unitree-G1-v0 --checkpoint latest --num_envs 4 --viz newton
+
+# BlinkMimic 2 (Newton MJWarp + phased exams / frontier practice / world-model stream)
+uv run --extra importers isaaclab train --rl_library rsl_rl --task RobotLab-Isaac-BlinkMimic2-Flat-Unitree-G1-v0
+uv run --extra importers isaaclab play --rl_library rsl_rl --task RobotLab-Isaac-BlinkMimic2-Flat-Unitree-G1-v0 --checkpoint latest --num_envs 4 --viz newton
+```
+
+Override the motion file or directory via `env.commands.motion.motion_file=/path/to/motion.csv` (or `.npz`).
+
+Acquire motion data under its original license. For BeyondMimic, convert retargeted G1 CSV files
 with the repository tool, then set the resulting archive in the environment configuration:
 
 ```bash
-UV_PROJECT_ENVIRONMENT=.venv-isaacsim uv run --extra isaacsim python scripts/tools/beyondmimic/csv_to_npz.py -f /path/to/motion.csv --input_fps 60 --viz none --exit_after_save
-UV_PROJECT_ENVIRONMENT=.venv-isaacsim uv run --extra isaacsim python scripts/tools/beyondmimic/replay_npz.py -f /path/to/motion.npz --viz kit
+UV_PROJECT_ENVIRONMENT=.venv-isaacsim uv run --extra isaacsim python scripts/tools/mimic/beyondmimic/csv_to_npz.py -f /path/to/motion.csv --input_fps 60 --viz none --exit_after_save
+UV_PROJECT_ENVIRONMENT=.venv-isaacsim uv run --extra isaacsim python scripts/tools/mimic/beyondmimic/replay_npz.py -f /path/to/motion.npz --viz kit
 UV_PROJECT_ENVIRONMENT=.venv-isaacsim uv run --extra isaacsim isaaclab train --rl_library rsl_rl --task RobotLab-Isaac-BeyondMimic-Flat-Unitree-G1-v0 --viz none env.commands.motion.motion_file=/path/to/motion.npz
 ```
 
@@ -219,8 +242,8 @@ Use one mechanical asset for both backends and composable upstream schema config
 backend-specific properties. Keep `run_asset_transformer=True` and `run_multi_physics_conversion=True`
 for URDF/MJCF import. Set solver capacities directly in the task's
 `self.sim.physics.newton_mjwarp.solver_cfg`. Follow the official
-[asset preparation guide](https://github.com/isaac-sim/IsaacLab/blob/v3.0.0/docs/source/how-to/prepare_asset_for_newton.rst)
-and [2.x to 3.0 migration guide](https://isaac-sim.github.io/IsaacLab/develop/source/isaaclab/migrating.html).
+[asset preparation guide](https://github.com/isaac-sim/IsaacLab/blob/v3.1.0/docs/source/how-to/prepare_asset_for_newton.rst)
+and [migration guide](https://isaac-sim.github.io/IsaacLab/v3.1.0/source/isaaclab/migrating.html).
 
 Assets use each backend's native public joint/body ordering by default. For checkpoint transfer,
 configure `ArticulationCfg.joint_ordering` and `body_ordering` through the upstream ordering API.
@@ -252,7 +275,7 @@ training do not load it.
 
 ## Docker
 
-Build an Isaac Lab v3.0.0 base image using its Docker workflow, then set `ISAACLAB_BASE_IMAGE`
+Build an Isaac Lab v3.1.0 base image using its Docker workflow, then set `ISAACLAB_BASE_IMAGE`
 in `docker/.env.base` to that image. The extension image installs this project into the base
 image's provisioned environment:
 
@@ -283,3 +306,5 @@ The project uses some code from the following open-source code repositories:
 
 - [linden713/humanoid_amp](https://github.com/linden713/humanoid_amp)
 - [HybridRobotics/whole_body_tracking](https://github.com/HybridRobotics/whole_body_tracking)
+- [HybridRobotics/supermimic](https://github.com/HybridRobotics/supermimic)
+- [jyl681/blinkmimic2](https://github.com/jyl681/blinkmimic2)

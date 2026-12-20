@@ -44,8 +44,8 @@ parser.add_argument("--headless", action="store_true", help="Run without a visua
 add_launcher_args(parser)
 # parse the arguments
 args_cli = parser.parse_args()
-if args_cli.headless and not args_cli.visualizer:
-    args_cli.visualizer = ["none"]
+if args_cli.headless and args_cli.visualizer is None:
+    args_cli.visualizer = []
 if args_cli.input_fps <= 0 or args_cli.output_fps <= 0:
     parser.error("input_fps and output_fps must be positive")
 if not args_cli.output_name:
@@ -55,7 +55,7 @@ if not args_cli.output_name:
 """Rest everything follows."""
 
 import torch
-from isaaclab_physx.physics import PhysxCfg
+from isaaclab_isaacsim.physics import PhysxCfg
 
 import isaaclab.sim as sim_utils
 from isaaclab.assets import ArticulationCfg, AssetBaseCfg
@@ -354,7 +354,9 @@ def run_simulator(sim: sim_utils.SimulationContext, scene: InteractiveScene):
 
 def main():
     """Main function."""
-    sim_cfg = sim_utils.SimulationCfg(device=args_cli.device, physics=PhysxCfg())
+    sim_cfg = sim_utils.SimulationCfg(physics=PhysxCfg())
+    if args_cli.device is not None:
+        sim_cfg.device = args_cli.device
     sim_cfg.dt = 1.0 / args_cli.output_fps
     with launch_simulation(sim_cfg, args_cli):
         from isaaclab.scene import InteractiveScene

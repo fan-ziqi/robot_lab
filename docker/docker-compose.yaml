@@ -14,6 +14,7 @@ x-default-robot-lab-deploy: &default-robot-lab-deploy
 
 services:
   robot-lab:
+    init: true
     env_file: .env.base
     build:
       context: ../

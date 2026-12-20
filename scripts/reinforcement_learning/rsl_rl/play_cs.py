@@ -9,6 +9,7 @@
 """Script to play a checkpoint if an RL agent from RSL-RL."""
 
 import argparse
+import contextlib
 import sys
 
 import warp as wp
@@ -18,16 +19,21 @@ wp.config.enable_backward = False
 from isaaclab.app import add_launcher_args, launch_simulation
 
 from isaaclab_rl.entrypoints.backends import cli_args_rsl_rl as cli_args
-from isaaclab_rl.entrypoints.common import apply_video_recording, pre_launch_video_config, run_playback
+from isaaclab_rl.entrypoints.common import (
+    add_video_args,
+    apply_video_recording,
+    pre_launch_video_config,
+    resolve_published_checkpoint,
+    run_playback,
+)
 
 from isaaclab_tasks.utils import resolve_task_config, setup_preset_cli
 
 import robot_lab.tasks  # noqa: F401  # isort: skip
 
 # add argparse arguments
-parser = argparse.ArgumentParser(description="Train an RL agent with RSL-RL.")
-parser.add_argument("--video", action="store_true", default=False, help="Record videos during training.")
-parser.add_argument("--video_length", type=int, default=20000000, help="Length of the recorded video (in steps).")
+parser = argparse.ArgumentParser(description="Play an RL agent with RSL-RL in a custom scene.")
+add_video_args(parser, action="play")
 parser.add_argument(
     "--disable_fabric", action="store_true", default=False, help="Disable fabric and use USD I/O operations."
 )
@@ -53,12 +59,7 @@ add_launcher_args(parser)
 # parse the arguments
 args_cli, hydra_args = setup_preset_cli(parser)
 if args_cli.headless and args_cli.visualizer is None:
-    args_cli.visualizer = ["none"]
-# always enable cameras to record video
-if args_cli.video:
-    args_cli.enable_cameras = True
-    if args_cli.visualizer is None:
-        args_cli.visualizer = ["kit"]
+    args_cli.visualizer = []
 
 # clear out sys.argv for Hydra
 sys.argv = [sys.argv[0]] + hydra_args
@@ -80,21 +81,17 @@ from isaaclab.managers import ObservationTermCfg as ObsTerm
 from isaaclab.terrains import TerrainImporterCfg
 from isaaclab.utils.assets import retrieve_file_path
 
-from isaaclab_rl.rsl_rl import (
-    RslRlBaseRunnerCfg,
-    RslRlVecEnvWrapper,
-    check_rsl_rl_version,
+from isaaclab_rl.entrypoints.backends.runner_rsl_rl import (
+    configure_rsl_rl_env_cfg,
     create_rsl_rl_runner,
-    handle_deprecated_rsl_rl_cfg,
+    wrap_rsl_rl_env,
 )
-from isaaclab_rl.utils.pretrained_checkpoint import get_published_pretrained_checkpoint
+from isaaclab_rl.rsl_rl import RslRlBaseRunnerCfg
 
 from isaaclab_tasks.utils import get_checkpoint_path
 
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 from rl_utils import camera_follow
-
-installed_version = check_rsl_rl_version()
 
 # PLACEHOLDER: Extension template (do not remove this comment)
 
@@ -109,9 +106,7 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
     # override configurations with non-hydra CLI arguments
     agent_cfg: RslRlBaseRunnerCfg = cli_args.update_rsl_rl_cfg(agent_cfg, args_cli)
     env_cfg.scene.num_envs = args_cli.num_envs if args_cli.num_envs is not None else 64
-
-    # handle deprecated configurations
-    agent_cfg = handle_deprecated_rsl_rl_cfg(agent_cfg, installed_version)
+    configure_rsl_rl_env_cfg(env_cfg, agent_cfg, inference=True)
 
     # set the environment seed
     # note: certain randomizations occur in the environment initialization so we set the seed here
@@ -172,28 +167,26 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
     env_cfg.curriculum.command_levels_lin_vel = None
     env_cfg.curriculum.command_levels_ang_vel = None
 
+    controller = None
     if args_cli.keyboard:
-        from isaaclab.devices import Se2Keyboard, Se2KeyboardCfg
-
         env_cfg.scene.num_envs = 1
         env_cfg.terminations.time_out = None
         env_cfg.commands.base_velocity.debug_vis = False
-        config = Se2KeyboardCfg(
-            v_x_sensitivity=env_cfg.commands.base_velocity.ranges.lin_vel_x[1],
-            v_y_sensitivity=env_cfg.commands.base_velocity.ranges.lin_vel_y[1],
-            omega_z_sensitivity=env_cfg.commands.base_velocity.ranges.ang_vel_z[1],
-        )
-        controller = Se2Keyboard(config)
-        env_cfg.observations.policy.velocity_commands = ObsTerm(
-            func=lambda env: torch.tensor(controller.advance(), dtype=torch.float32).unsqueeze(0).to(env.device),
-        )
+
+        def keyboard_velocity_command(env):
+            if controller is None:
+                return torch.zeros((env.num_envs, 3), dtype=torch.float32, device=env.device)
+            cmd = controller.advance().to(dtype=torch.float32, device=env.device)
+            return cmd.reshape(1, -1).expand(env.num_envs, -1)
+
+        env_cfg.observations.policy.velocity_commands = ObsTerm(func=keyboard_velocity_command)
 
     # specify directory for logging experiments
     log_root_path = os.path.join("logs", "rsl_rl", agent_cfg.experiment_name)
     log_root_path = os.path.abspath(log_root_path)
     print(f"[INFO] Loading experiment from directory: {log_root_path}")
     if args_cli.use_pretrained_checkpoint:
-        resume_path = get_published_pretrained_checkpoint("rsl_rl", task_name)
+        resume_path = resolve_published_checkpoint("rsl_rl", task_name, env_cfg, args_cli.agent)
         if not resume_path:
             print("[INFO] Unfortunately a pre-trained checkpoint is currently unavailable for this task.")
             return
@@ -219,11 +212,11 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
         env = multi_agent_to_single_agent(env)
 
     # wrap around environment for rsl-rl
-    env = RslRlVecEnvWrapper(env, clip_actions=agent_cfg.clip_actions)
+    env = wrap_rsl_rl_env(env, agent_cfg)
 
     print(f"[INFO]: Loading model checkpoint from: {resume_path}")
     # load previously trained model
-    runner = create_rsl_rl_runner(env, agent_cfg)
+    runner = create_rsl_rl_runner(env, agent_cfg, inference=True)
     runner.load(resume_path)
 
     # obtain the trained policy for inference
@@ -235,18 +228,32 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
     runner.export_policy_to_jit(path=export_model_dir, filename="policy.pt")
     runner.export_policy_to_onnx(path=export_model_dir, filename="policy.onnx")
 
-    # reset environment
-    obs = env.get_observations()
-
-    def step():
-        nonlocal obs
-        obs, _, dones, _ = env.step(policy(obs))
-        policy.reset(dones)
-
+    with contextlib.ExitStack() as stack:
         if args_cli.keyboard:
-            camera_follow(env)
+            from isaaclab_teleop import create_isaac_teleop_device, se2_keyboard_teleop_cfg
 
-    run_playback(step, dt=env.unwrapped.step_dt, args_cli=args_cli, env_cfg=env_cfg)
+            teleop_cfg = se2_keyboard_teleop_cfg(
+                v_x_sensitivity=env_cfg.commands.base_velocity.ranges.lin_vel_x[1],
+                v_y_sensitivity=env_cfg.commands.base_velocity.ranges.lin_vel_y[1],
+                omega_z_sensitivity=env_cfg.commands.base_velocity.ranges.ang_vel_z[1],
+                sim_device=str(env.unwrapped.device),
+            )
+            controller = stack.enter_context(
+                create_isaac_teleop_device(teleop_cfg, visualizers=env.unwrapped.sim.visualizers)
+            )
+
+        # reset environment
+        obs = env.get_observations()
+
+        def step():
+            nonlocal obs
+            obs, _, dones, _ = env.step(policy(obs))
+            policy.reset(dones)
+
+            if args_cli.keyboard:
+                camera_follow(env)
+
+        run_playback(step, dt=env.unwrapped.step_dt, args_cli=args_cli, env_cfg=env_cfg)
 
     # close the simulator
     env.close()
@@ -254,7 +261,6 @@ def main(env_cfg: ManagerBasedRLEnvCfg | DirectRLEnvCfg | DirectMARLEnvCfg, agen
 
 if __name__ == "__main__":
     env_cfg, agent_cfg = resolve_task_config(args_cli.task, args_cli.agent, overrides=hydra_args, play_mode=True)
-    args_cli.require_kit = args_cli.keyboard
     pre_launch_video_config(env_cfg, args_cli)
     with launch_simulation(env_cfg, args_cli):
         main(env_cfg, agent_cfg)

@@ -1,7 +1,7 @@
 # Copyright (c) 2024-2026 Ziqi Fan
 # SPDX-License-Identifier: Apache-2.0
 
-"""Play robot_lab tasks using the Isaac Lab 3.0 rsl_rl entrypoint.
+"""Play robot_lab tasks using the Isaac Lab 3.1 rsl_rl entrypoint.
 
 Run with --help for current CLI flags. Use --checkpoint for resume/play and
 --headless --viz none for simulation without a viewer.
@@ -21,7 +21,7 @@ import robot_lab.tasks  # noqa: F401  # isort: skip
 def main(argv: list[str] | None = None) -> int:
     """Play a trained RSL-RL agent."""
     args = list(sys.argv[1:] if argv is None else argv)
-    # The installed 3.0 launcher uses --viz none; accept the task's headless spelling.
+    # The installed 3.1 launcher runs headless by default and accepts --viz none.
     if "--headless" in args:
         args.remove("--headless")
         if not any(arg in ("--viz", "--visualizer") or arg.startswith(("--viz=", "--visualizer=")) for arg in args):
