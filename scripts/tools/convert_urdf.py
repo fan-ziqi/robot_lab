@@ -40,6 +40,7 @@ asset: ``--viz kit`` opens it in the Isaac Sim viewport, while ``--viz newton`` 
 import argparse
 
 from isaaclab.app import add_launcher_args, launch_simulation
+from isaaclab.cli import load_external_tasks
 from isaaclab.utils import instantiate, to_dict
 from isaaclab.utils.version import standalone_importers_available
 
@@ -86,17 +87,26 @@ parser.add_argument(
     choices=["position", "velocity", "none"],
     help="The type of control to use for the joint drive.",
 )
+parser.add_argument(
+    "--physics",
+    type=str,
+    default=None,
+    help="Physics backend selector (defaults to isaacsim_physx when Kit is required, else newton_mjwarp).",
+)
 parser.add_argument("--headless", action="store_true", help="Disable the viewer unless --viz is explicit.")
 add_launcher_args(parser)
 args_cli = parser.parse_args()
 if args_cli.headless and args_cli.visualizer is None:
     args_cli.visualizer = []
 
+load_external_tasks()
+
 # Prefer kit-less: it skips Kit startup and the kitless visualizers can host the preview.
 args_cli.require_kit = not standalone_importers_available()
 
-# Select the concrete physics backend before composing the preview scene.
-args_cli.physics = "isaacsim_physx" if args_cli.require_kit else "newton_mjwarp"
+# Select the concrete physics backend before composing the preview scene unless overridden on CLI.
+if args_cli.physics is None:
+    args_cli.physics = "isaacsim_physx" if args_cli.require_kit else "newton_mjwarp"
 
 import os  # noqa: E402
 

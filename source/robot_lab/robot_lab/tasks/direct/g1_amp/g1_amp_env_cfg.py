@@ -13,8 +13,6 @@ from __future__ import annotations
 
 import os
 
-from isaaclab_isaacsim.physics import PhysxCfg
-
 import isaaclab.sim as sim_utils
 from isaaclab.assets import ArticulationCfg, AssetBaseCfg
 from isaaclab.envs import DirectRLEnvCfg
@@ -23,6 +21,7 @@ from isaaclab.sim import SimulationCfg
 from isaaclab.utils import configclass, replace
 
 from robot_lab.assets.unitree import UNITREE_G1_29DOF_CFG
+from robot_lab.tasks.physics import AmpPhysicsCfg
 
 MOTIONS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "motions")
 
@@ -97,10 +96,7 @@ class G1AmpDanceEnvCfg(DirectRLEnvCfg):
     sim: SimulationCfg = SimulationCfg(
         dt=dt,
         render_interval=decimation,
-        physics=PhysxCfg(
-            gpu_found_lost_pairs_capacity=2**23,
-            gpu_total_aggregate_pairs_capacity=2**23,
-        ),
+        physics=AmpPhysicsCfg(),
     )
 
     # scene

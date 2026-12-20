@@ -13,7 +13,6 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 import torch
-from newton import JointType
 from rsl_rl.env.differentiable_task import State
 
 from isaaclab.utils.math import quat_apply, quat_conjugate, quat_from_angle_axis
@@ -32,12 +31,21 @@ if TYPE_CHECKING:
 class RobotLabArticulationKinematics(ArticulationKinematics):
     """Differentiable forward kinematics supporting both revolute and fixed joints.
 
-    Extends Isaac Lab's :class:`ArticulationKinematics` so URDF articulations containing
-    non-collapsed fixed frames (such as hand palms or sensor mounts) work without
-    modifying the upstream asset.
+    Extends Isaac Lab's :class:`ArticulationKinematics` on Newton so URDF articulations containing
+    non-collapsed fixed frames (such as hand palms or sensor mounts) work without modifying the
+    upstream asset. Non-Newton physics backends delegate to the active backend's
+    :class:`ArticulationKinematics` implementation.
     """
 
+    def __new__(cls, env: ManagerBasedRLEnv, asset_name: str, device: str):
+        backend = getattr(env.sim.backend_manager, "backend", None)
+        if backend is None or not hasattr(backend, "model"):
+            return ArticulationKinematics(env, asset_name, device)
+        return super().__new__(cls)
+
     def __init__(self, env: ManagerBasedRLEnv, asset_name: str, device: str) -> None:
+        from newton import JointType
+
         robot = env.scene[asset_name]
         model = env.sim.backend_manager.backend.model
         articulation = int(robot._root_view.articulation_ids.numpy().flat[0])

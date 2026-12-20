@@ -48,6 +48,26 @@ def test_mimic_tasks_register_with_rsl_rl_configs(task, expected_experiment):
 
 
 @pytest.mark.parametrize(
+    "task,agent_ep",
+    [
+        ("RobotLab-Isaac-Velocity-Flat-Unitree-Go2-v0", "rsl_rl_cfg_entry_point"),
+        ("RobotLab-Isaac-BeyondMimic-Flat-Unitree-G1-v0", "rsl_rl_cfg_entry_point"),
+        ("RobotLab-Isaac-SuperMimic-Flat-Unitree-G1-v0", "rsl_rl_cfg_entry_point"),
+        ("RobotLab-Isaac-BlinkMimic2-Flat-Unitree-G1-v0", "rsl_rl_cfg_entry_point"),
+        ("RobotLab-Isaac-G1-AMP-Dance-Direct-v0", "skrl_cfg_entry_point"),
+    ],
+)
+@pytest.mark.parametrize("physics", ["newton_mjwarp", "isaacsim_physx", "ovphysx"])
+def test_all_task_families_resolve_multi_backend_physics_presets(task, agent_ep, physics):
+    from isaaclab_tasks.utils import resolve_task_config
+
+    import robot_lab.tasks  # noqa: F401
+
+    env_cfg, _ = resolve_task_config(task, agent_ep, overrides=[f"physics={physics}"])
+    assert env_cfg.sim.physics is not None
+
+
+@pytest.mark.parametrize(
     "model,terrain", [("GR1T1", "Rough"), ("GR1T1", "Flat"), ("GR1T2", "Rough"), ("GR1T2", "Flat")]
 )
 def test_fftai_cusrl_registration_selects_its_experiment(model, terrain):

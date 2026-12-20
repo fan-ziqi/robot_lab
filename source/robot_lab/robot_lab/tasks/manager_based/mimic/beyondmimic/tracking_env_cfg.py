@@ -5,8 +5,6 @@ from __future__ import annotations
 
 from dataclasses import MISSING
 
-from isaaclab_isaacsim.physics import PhysxCfg
-
 import isaaclab.sim as sim_utils
 from isaaclab.assets import ArticulationCfg, AssetBaseCfg
 from isaaclab.envs import ManagerBasedRLEnvCfg
@@ -29,6 +27,7 @@ from isaaclab.utils.noise import UniformNoiseCfg as Unoise
 from isaaclab.visualizers import VisualizerCfg
 
 import robot_lab.tasks.manager_based.mimic.beyondmimic.mdp as mdp
+from robot_lab.tasks.physics import MotionTrackingPhysicsCfg
 
 ##
 # Scene definition
@@ -306,8 +305,9 @@ class CurriculumCfg:
 
 @configclass
 class BeyondMimicEnvCfg(ManagerBasedRLEnvCfg):
-    """Configuration for the locomotion velocity-tracking environment."""
+    """Configuration for the BeyondMimic motion-tracking environment."""
 
+    sim: sim_utils.SimulationCfg = sim_utils.SimulationCfg(physics=MotionTrackingPhysicsCfg())
     # Scene settings
     scene: MySceneCfg = MySceneCfg(num_envs=4096, env_spacing=2.5)
     # Basic settings
@@ -329,6 +329,5 @@ class BeyondMimicEnvCfg(ManagerBasedRLEnvCfg):
         self.sim.dt = 0.005
         self.sim.render_interval = self.decimation
         self.sim.physics_material = self.scene.terrain.physics_material
-        self.sim.physics = PhysxCfg(gpu_max_rigid_patch_count=10 * 2**15)
         # viewer settings
         self.sim.visualizer_cfgs = VisualizerCfg(eye=(1.5, 1.5, 1.5))

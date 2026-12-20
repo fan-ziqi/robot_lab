@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+from isaaclab.sim import SimulationCfg
 from isaaclab.utils import configclass
 from isaaclab.visualizers import VisualizerCfg
 
@@ -17,6 +18,8 @@ from isaaclab_tasks.core.motion_tracking.motion_tracking_env_cfg import (
     MotionTrackingEnvCfg,
     ObservationsCfg,
 )
+
+from robot_lab.tasks.physics import MotionTrackingPhysicsCfg
 
 from . import mdp
 
@@ -62,8 +65,9 @@ class SuperMimicObservationsCfg(ObservationsCfg):
 
 @configclass
 class SuperMimicEnvCfg(MotionTrackingEnvCfg):
-    """Shared SuperMimic motion-tracking environment (Newton MJWarp at 50 Hz, state observations on)."""
+    """Shared SuperMimic motion-tracking environment (50 Hz, state observations enabled)."""
 
+    sim: SimulationCfg = SimulationCfg(physics=MotionTrackingPhysicsCfg())
     observations: SuperMimicObservationsCfg = SuperMimicObservationsCfg()
     commands: SuperMimicCommandsCfg = SuperMimicCommandsCfg()
 

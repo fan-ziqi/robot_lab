@@ -14,13 +14,13 @@ import warp as wp
 
 wp.config.enable_backward = False
 
-from isaaclab_isaacsim.physics import PhysxCfg
-
 from isaaclab.app import add_launcher_args, launch_simulation
 from isaaclab.assets import AssetBaseCfg
+from isaaclab.cli import load_external_tasks
 from isaaclab.scene import InteractiveSceneCfg
 from isaaclab.sim import DomeLightCfg, GroundPlaneCfg, SimulationCfg
 from isaaclab.utils import configclass, replace
+from isaaclab.utils.version import standalone_importers_available
 
 from robot_lab.assets.unitree import UNITREE_G1_29DOF_CFG
 from robot_lab.tasks.direct.g1_amp.motions.motion_loader import MotionLoader
@@ -45,9 +45,19 @@ def main():
     parser.add_argument(
         "--max_steps", type=int, default=0, help="Stop after this many frames; zero replays indefinitely."
     )
+    parser.add_argument(
+        "--physics",
+        type=str,
+        default=None,
+        help="Physics backend selector (defaults to isaacsim_physx when Kit is required, else newton_mjwarp).",
+    )
     add_launcher_args(parser)
     args = parser.parse_args()
-    sim_cfg = SimulationCfg(physics=PhysxCfg())
+    load_external_tasks()
+    args.require_kit = not standalone_importers_available()
+    if args.physics is None:
+        args.physics = "isaacsim_physx" if args.require_kit else "newton_mjwarp"
+    sim_cfg = SimulationCfg()
     if args.device is not None:
         sim_cfg.device = args.device
     motion = MotionLoader(args.motion, device=sim_cfg.device)

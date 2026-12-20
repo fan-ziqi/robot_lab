@@ -18,26 +18,36 @@ import numpy as np
 import torch
 
 from isaaclab.app import add_launcher_args, launch_simulation
+from isaaclab.cli import load_external_tasks
+from isaaclab.utils.version import standalone_importers_available
 
 # add argparse arguments
 parser = argparse.ArgumentParser(description="Replay converted motions.")
 parser.add_argument("--file", "-f", type=str, required=True)
 
 # append simulation launcher cli args
+parser.add_argument(
+    "--physics",
+    type=str,
+    default=None,
+    help="Physics backend selector (defaults to isaacsim_physx when Kit is required, else newton_mjwarp).",
+)
 parser.add_argument("--headless", action="store_true", help="Run without a visualizer unless --viz is explicit.")
 add_launcher_args(parser)
 # parse the arguments
 args_cli = parser.parse_args()
 if args_cli.headless and args_cli.visualizer is None:
     args_cli.visualizer = []
+load_external_tasks()
+args_cli.require_kit = not standalone_importers_available()
+if args_cli.physics is None:
+    args_cli.physics = "isaacsim_physx" if args_cli.require_kit else "newton_mjwarp"
 
 """Rest everything follows."""
 
 ##
 # Pre-defined configs
 ##
-from isaaclab_isaacsim.physics import PhysxCfg
-
 import isaaclab.sim as sim_utils
 from isaaclab.assets import ArticulationCfg, AssetBaseCfg
 from isaaclab.scene import InteractiveSceneCfg
@@ -114,7 +124,7 @@ def run_simulator(sim: sim_utils.SimulationContext, scene: InteractiveScene):
 
 
 def main():
-    sim_cfg = sim_utils.SimulationCfg(physics=PhysxCfg())
+    sim_cfg = sim_utils.SimulationCfg()
     if args_cli.device is not None:
         sim_cfg.device = args_cli.device
     sim_cfg.dt = 0.02

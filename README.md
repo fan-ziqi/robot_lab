@@ -91,9 +91,13 @@ uv run --active --no-project isaaclab list_envs
 
 ### Newton without Isaac Sim
 
-Velocity tasks use Isaac Lab's `RoughPhysicsCfg` and default to Newton MJWarp (and also expose
-`physics=newton_steel` and `physics=ovphysx`). Launches without `--viz` run headless by default.
-The `importers` extra provides URDF/MJCF conversion without installing the full Isaac Sim runtime or Kit.
+All task families (velocity locomotion, BeyondMimic, SuperMimic, BlinkMimic 2, and G1 AMP) use
+multi-backend `PresetCfg` physics configurations that default to Newton MJWarp and expose
+`physics=newton_mjwarp`, `physics=ovphysx`, `physics=isaacsim_physx`, and `physics=physx` (plus
+velocity presets such as `physics=newton_steel`). External Isaac Lab 3.1 backend plugins registered
+through the `isaaclab.tasks` entry point are also discovered automatically without changing task
+code. Launches without `--viz` run headless by default. The `importers` extra provides URDF/MJCF
+conversion without installing the full Isaac Sim runtime or Kit.
 
 ```bash
 uv run --extra importers isaaclab zero_agent --task RobotLab-Isaac-Velocity-Flat-Unitree-Go2-v0 --num_envs 4 --max_steps 100 physics=newton_mjwarp
@@ -118,8 +122,7 @@ UV_PROJECT_ENVIRONMENT=.venv-isaacsim uv run --extra isaacsim isaaclab play --rl
 ```
 
 When Newton runs in the full Isaac Sim environment, add `--viz kit` for URDF import. USD assets can
-run without Kit unless another selected component requires it. The AMP and BeyondMimic tasks
-currently configure Isaac Sim PhysX directly.
+run without Kit unless another selected component requires it.
 
 ## Train, play and record
 
@@ -165,18 +168,18 @@ uv run --extra importers --extra cusrl python scripts/reinforcement_learning/cus
 `robot_lab` organizes manager-based motion-tracking tasks under `tasks/manager_based/mimic/` into
 three workflows:
 
-- **BeyondMimic** (`RobotLab-Isaac-BeyondMimic-Flat-Unitree-G1-v0`): PPO tracking on PhysX with `.npz` archives.
-- **SuperMimic** (`RobotLab-Isaac-SuperMimic-Flat-Unitree-G1-v0`): model-based SHAC + learned world model on Newton MJWarp using Isaac Lab 3.1's native SuperMimic integration.
+- **BeyondMimic** (`RobotLab-Isaac-BeyondMimic-Flat-Unitree-G1-v0`): PPO tracking with `.npz` archives (multi-backend via `physics=<backend>`).
+- **SuperMimic** (`RobotLab-Isaac-SuperMimic-Flat-Unitree-G1-v0`): model-based SHAC + learned world model using Isaac Lab 3.1's native SuperMimic integration and backend-dispatched differentiable kinematics.
 - **BlinkMimic 2** (`RobotLab-Isaac-BlinkMimic2-Flat-Unitree-G1-v0`): BlinkMimic 2 phased recipe on top of SHAC (full-clip exams, failure-frontier practice resets, imagined fall penalty, world-model deployment stream, and planned cosine LR decay).
 
-SuperMimic and BlinkMimic 2 load `.csv` or `.npz` motions directly on Newton without Isaac Sim:
+SuperMimic and BlinkMimic 2 load `.csv` or `.npz` motions directly without Isaac Sim:
 
 ```bash
-# SuperMimic (Newton MJWarp + RSL-RL SHAC)
+# SuperMimic (SHAC)
 uv run --extra importers isaaclab train --rl_library rsl_rl --task RobotLab-Isaac-SuperMimic-Flat-Unitree-G1-v0
 uv run --extra importers isaaclab play --rl_library rsl_rl --task RobotLab-Isaac-SuperMimic-Flat-Unitree-G1-v0 --checkpoint latest --num_envs 4 --viz newton
 
-# BlinkMimic 2 (Newton MJWarp + phased exams / frontier practice / world-model stream)
+# BlinkMimic 2 (phased exams / frontier practice / world-model stream)
 uv run --extra importers isaaclab train --rl_library rsl_rl --task RobotLab-Isaac-BlinkMimic2-Flat-Unitree-G1-v0
 uv run --extra importers isaaclab play --rl_library rsl_rl --task RobotLab-Isaac-BlinkMimic2-Flat-Unitree-G1-v0 --checkpoint latest --num_envs 4 --viz newton
 ```
@@ -184,20 +187,21 @@ uv run --extra importers isaaclab play --rl_library rsl_rl --task RobotLab-Isaac
 Override the motion file or directory via `env.commands.motion.motion_file=/path/to/motion.csv` (or `.npz`).
 
 Acquire motion data under its original license. For BeyondMimic, convert retargeted G1 CSV files
-with the repository tool, then set the resulting archive in the environment configuration:
+with the repository tool (selectable via `--physics`), then set the resulting archive in the
+environment configuration:
 
 ```bash
-UV_PROJECT_ENVIRONMENT=.venv-isaacsim uv run --extra isaacsim python scripts/tools/mimic/beyondmimic/csv_to_npz.py -f /path/to/motion.csv --input_fps 60 --viz none --exit_after_save
-UV_PROJECT_ENVIRONMENT=.venv-isaacsim uv run --extra isaacsim python scripts/tools/mimic/beyondmimic/replay_npz.py -f /path/to/motion.npz --viz kit
-UV_PROJECT_ENVIRONMENT=.venv-isaacsim uv run --extra isaacsim isaaclab train --rl_library rsl_rl --task RobotLab-Isaac-BeyondMimic-Flat-Unitree-G1-v0 --viz none env.commands.motion.motion_file=/path/to/motion.npz
+uv run --extra importers python scripts/tools/mimic/beyondmimic/csv_to_npz.py -f /path/to/motion.csv --input_fps 60 --viz none --exit_after_save
+uv run --extra importers python scripts/tools/mimic/beyondmimic/replay_npz.py -f /path/to/motion.npz --viz newton
+uv run --extra importers isaaclab train --rl_library rsl_rl --task RobotLab-Isaac-BeyondMimic-Flat-Unitree-G1-v0 --viz none env.commands.motion.motion_file=/path/to/motion.npz
 ```
 
 For G1 AMP, use a motion archive containing joint names, body names, positions, rotations and
 velocities. See the [motion format and conversion tools](source/robot_lab/robot_lab/tasks/direct/g1_amp/motions/README.md).
 
 ```bash
-UV_PROJECT_ENVIRONMENT=.venv-isaacsim uv run --extra isaacsim --extra skrl isaaclab train --rl_library skrl --task RobotLab-Isaac-G1-AMP-Dance-Direct-v0 --algorithm AMP --viz none
-UV_PROJECT_ENVIRONMENT=.venv-isaacsim uv run --extra isaacsim --extra skrl isaaclab play --rl_library skrl --task RobotLab-Isaac-G1-AMP-Dance-Direct-v0 --algorithm AMP --checkpoint latest --num_envs 4 --viz kit
+uv run --extra importers --extra skrl isaaclab train --rl_library skrl --task RobotLab-Isaac-G1-AMP-Dance-Direct-v0 --algorithm AMP --viz none
+uv run --extra importers --extra skrl isaaclab play --rl_library skrl --task RobotLab-Isaac-G1-AMP-Dance-Direct-v0 --algorithm AMP --checkpoint latest --num_envs 4 --viz newton
 ```
 
 ### Symmetry, distillation and handstand
